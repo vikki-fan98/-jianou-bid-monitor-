@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>建瓯招投标监控 · 近7天</title>
+<style>
+  :root{
+    --blue:#0b5ed7; --blue-d:#084298; --bg:#f3f5f9; --card:#fff;
+    --txt:#1f2933; --sub:#6b7785; --line:#e6eaf0;
+    --zbg:#e8f0fe; --zbd:#0b5ed7;      /* 政采 蓝 */
+    --gcg:#e6f7ee; --gcd:#138a4e;      /* 工程 绿 */
+    --qtg:#f0f1f3; --qtd:#6b7785;      /* 其他 灰 */
+    --hit:#fff3bf;                     /* 关键词高亮 */
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg);color:var(--txt);line-height:1.6}
+  a{color:inherit;text-decoration:none}
+
+  /* 顶栏 */
+  .top{background:linear-gradient(120deg,var(--blue-d),var(--blue));color:#fff;padding:22px 28px 18px;box-shadow:0 2px 10px rgba(8,66,152,.18)}
+  .top h1{font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}
+  .top .sub{margin-top:6px;font-size:13px;opacity:.92;display:flex;flex-wrap:wrap;gap:14px}
+  .top .sub b{font-weight:600}
+  .top .kw{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:1px 8px}
+
+  /* 控制栏 */
+  .ctrl{background:#fff;border-bottom:1px solid var(--line);padding:14px 28px;position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:16px 22px;align-items:center}
+  .grp{display:flex;align-items:center;gap:8px}
+  .grp .lab{font-size:13px;color:var(--sub)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:0;background:#fff;color:var(--sub);padding:6px 12px;font-size:13px;cursor:pointer;border-right:1px solid var(--line);transition:.15s}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--blue);color:#fff;font-weight:600}
+  .srcbox select,.srcbox input{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;color:var(--txt);background:#fff}
+  .srcbox input{width:190px}
+  .stat{margin-left:auto;font-size:13px;color:var(--sub);display:flex;gap:14px}
+  .stat b{color:var(--txt);font-size:15px}
+
+  /* 刷新控件 */
+  .rf{display:flex;align-items:center;gap:8px}
+  .rf button{border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:6px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+  .rf button:hover{background:var(--blue-d);border-color:var(--blue-d)}
+  .rf button:disabled{background:#e8eefb;border-color:#d5e0f7;color:#8fa6cf;cursor:not-allowed;font-weight:400}
+  .rf .tip{font-size:12px;color:var(--sub);max-width:250px;line-height:1.35}
+  @media (max-width:640px){ .rf .tip{display:none} }
+
+  /* 卡片 */
+  .wrap{max-width:1280px;margin:20px auto;padding:0 24px 60px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 16px 14px;cursor:pointer;display:flex;flex-direction:column;gap:9px;transition:.18s;border-left:4px solid var(--blue);position:relative;overflow:hidden}
+  .card:hover{box-shadow:0 8px 22px rgba(11,94,215,.13);transform:translateY(-2px);border-color:var(--blue)}
+  .card .badges{display:flex;flex-wrap:wrap;gap:6px}
+  .bdg{font-size:11px;padding:2px 8px;border-radius:4px;font-weight:600}
+  .bz{background:var(--zbg);color:var(--zbd)}
+  .bg{background:var(--gcg);color:var(--gcd)}
+  .bx{background:var(--qtg);color:var(--qtd)}
+  .bt{background:#eef2f8;color:var(--sub)}
+  .bi{background:#f3eaf8;color:#6c3483}
+  .br{background:#e65100;color:#fff;font-weight:700;box-shadow:0 1px 3px rgba(230,81,0,.45);animation:brpulse 2.4s infinite}
+  @keyframes brpulse{0%,100%{box-shadow:0 1px 3px rgba(230,81,0,.45)}50%{box-shadow:0 1px 8px rgba(230,81,0,.85)}}
+  .card.branch{border-left-color:#e65100}
+  .card.branch h3{color:#b33c00}
+  .card h3{font-size:15.5px;font-weight:600;line-height:1.45;color:var(--txt)}
+  .card h3 .hl{background:var(--hit);color:#7a5b00;border-radius:2px;padding:0 2px}
+  .card .meta{font-size:12.5px;color:var(--sub);display:flex;flex-wrap:wrap;gap:6px 12px}
+  .card .meta .src{color:var(--blue-d);font-weight:600}
+  .card .meta .bud{color:#c0392b;font-weight:700;background:#fdf0ee;padding:1px 7px;border-radius:4px;font-size:12px}
+  .card .summ{font-size:12.5px;color:#52606d;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;background:#fafbfd;padding:8px 10px;border-radius:6px;border:1px dashed var(--line)}
+  .card .go{margin-top:auto;font-size:12.5px;color:var(--blue);font-weight:600;display:flex;align-items:center;gap:4px;cursor:pointer;padding:4px 8px;margin-left:-8px;border-radius:4px;transition:.15s}
+  .card .go:hover{background:var(--zbg)}
+  .card .go .arrow{transition:.15s}
+  .card:hover .go .arrow{transform:translateX(3px)}
+
+  .card.z{border-left-color:var(--zbd)}
+  .card.g{border-left-color:var(--gcd)}
+  .card.x{border-left-color:var(--qtd)}
+
+  /* 已读卡片 */
+  .card.read{opacity:.5;filter:grayscale(.6)}
+  .card.read h3{color:var(--sub)}
+  .card.read .go{color:var(--sub)}
+  .card.read .go::after{content:"（已查看）";font-size:11px;font-weight:400;color:var(--sub)}
+  .card.read .go .arrow{display:none}
+
+  /* 收藏按钮 */
+  .fav-btn{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;color:var(--sub);transition:.15s;z-index:3;line-height:1;user-select:none}
+  .fav-btn:hover{border-color:#e0365b;color:#e0365b;transform:scale(1.12)}
+  .fav-btn.on{background:#fdf0ee;border-color:#e0365b;color:#e0365b}
+  .fav-btn.on::after{content:"★"}
+  .fav-btn:not(.on)::after{content:"☆"}
+
+  /* 快速已读按钮 */
+  .read-btn{position:absolute;top:10px;right:44px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--sub);transition:.15s;z-index:3;line-height:1;user-select:none}
+  .read-btn:hover{border-color:#138a4e;color:#138a4e;transform:scale(1.12)}
+  .read-btn.on{background:#e6f7ee;border-color:#138a4e;color:#138a4e}
+  .read-btn.on::after{content:"✓"}
+  .read-btn:not(.on)::after{content:"○"}
+
+  /* 收藏夹按钮 */
+  .seg button.fav-on{background:#e0365b;color:#fff;font-weight:600}
+
+  /* 空状态 */
+  .empty{grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--sub)}
+  .empty .big{font-size:46px;opacity:.4;margin-bottom:10px}
+
+  /* 数据源说明 */
+  .srcnote{max-width:1280px;margin:0 auto 18px;padding:14px 20px;background:#fff;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--sub)}
+  .srcnote summary{cursor:pointer;font-weight:600;color:var(--txt);font-size:13px}
+  .srcnote .list{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 18px}
+  .srcnote .li{display:flex;gap:8px;align-items:flex-start}
+  .srcnote .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+  .ok{background:#138a4e}.pend{background:#f0a020}.off{background:#94a3b8}
+  .srcnote .t{color:var(--txt);font-weight:600}
+
+  .foot{max-width:1280px;margin:0 auto;padding:18px 24px 40px;font-size:12px;color:var(--sub);text-align:center}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>建瓯招投标监控 <span style="font-size:13px;font-weight:400;opacity:.85">· Bid Monitor</span></h1>
+  <div class="sub">
+    <span>关键词：<span class="kw" id="kw"></span></span>
+    <span>共 <b id="cnt">0</b> 条</span>
+    <span>更新时间：<b id="upd"></b></span>
+    <span>数据范围：标题 / 采购人 / 代理 / 地区命中"建瓯"</span>
+  </div>
+</div>
+
+<div class="ctrl">
+  <div class="grp">
+    <span class="lab">时间</span>
+    <div class="seg" id="segTime">
+      <button data-t="7" class="on">近7天</button>
+      <button data-t="30">近30天</button>
+      <button data-t="0">全部</button>
+    </div>
+  </div>
+  <div class="grp">
+    <span class="lab">领域</span>
+    <div class="seg" id="segInfo">
+      <button data-i="1" class="on">信息化</button>
+      <button data-i="0">非信息化</button>
+      <button data-i="">全部</button>
+    </div>
+  </div>
+  <div class="grp">
+    <span class="lab">商机</span>
+    <div class="seg" id="segBr">
+      <button data-br="0" class="on">全部</button>
+      <button data-br="1" style="color:#e65100;font-weight:700">⚡分公司可投</button>
+    </div>
+  </div>
+  <div class="grp">
+    <span class="lab">业务</span>
+    <div class="seg" id="segBiz">
+      <button data-b="" class="on">全部</button>
+      <button data-b="政府采购">政采</button>
+      <button data-b="工程建设">工程</button>
+      <button data-b="其他">其他</button>
+    </div>
+  </div>
+  <div class="grp">
+    <span class="lab">收藏</span>
+    <div class="seg" id="segFav">
+      <button data-fav="0" class="on">全部</button>
+      <button data-fav="1" id="favBtn">收藏夹</button>
+    </div>
+  </div>
+  <div class="grp srcbox">
+    <span class="lab">来源</span>
+    <select id="selSrc"></select>
+  </div>
+  <div class="grp srcbox">
+    <input id="kw2" type="text" placeholder="在标题中筛选…">
+  </div>
+  <div class="grp rf" id="rfBox" style="display:none">
+    <button id="rfBtn" type="button">立即刷新</button>
+    <span class="tip" id="rfTip"></span>
+  </div>
+  <div class="stat" id="stat"></div>
+</div>
+
+<div class="wrap">
+  <details class="srcnote">
+    <summary>数据来源说明（点击展开查看各平台接入状态与分类规则）</summary>
+    <div class="list" id="srcList"></div>
+    <div style="margin-top:10px;font-size:12px;color:var(--sub)">
+      <b style="color:var(--txt)">领域分类规则：</b>①公告含“允许分支机构/分公司以分公司名义参与投标”类资格条款的，以醒目橙色徽标标记并一律归入“信息化”——银行、保险、石油石化、电力、电信等行业分公司可直接投标，属重点商机，务必关注；条款措辞不限（“取得营业执照的分支机构可以分公司名义参与投标”“允许……以分公司的名义参与投标响应，须提供授权书”等变体均自动识别，明确排除分公司投标的不标记）；②政府采购意向公开一律归入“信息化”（属前瞻商机线索）；③其余按标题/摘要命中信息化特征词（系统、平台、软件、智慧、数字化、监控、安防、网络、机房、等保、监测、GIS、运维等）标记为“信息化”；④未命中的（光伏、道路、食堂食材、绿化养护、修缮装修等）归入“非信息化”栏目。
+    </div>
+  </details>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="foot">
+  数据由 GitHub Actions 每日 08:10 自动抓取更新 · 仅供参考，以原始发布平台信息为准
+</div>
+
+<script src="data.js"></script>
+<script>
+/* 静态站首访兼容：data.js 由 Actions 生成；若仓库里还没有（首次未跑），同步回退到 data.json。
+   fetch 失败（本地 file:// 打开）则静默使用空数据，页面提示更新时间为 —。 */
+(function(){
+  if(window.__BID_DATA__) return;
+  const xhr = new XMLHttpRequest();
+  xhr.open("GET", "data.json", false);  // 同步：确保后续脚本拿到数据
+  try{
+    xhr.send();
+    if(xhr.status === 200) window.__BID_DATA__ = JSON.parse(xhr.responseText);
+  }catch(e){ /* file:// 或跨域，保持空数据 */ }
+})();
+</script>
+<script>
+const D = window.__BID_DATA__ || {items:[],update_time:"",keyword:"建瓯"};
+const ALL_KW = [D.keyword || "建瓯", ...(D.extra_keywords || [])];
+// 数据源元信息
+const SRC_META = {
+  ccgp:{name:"中国政府采购网",color:"#0b5ed7",biz:"政府采购",status:"ok",note:"财政部指定媒体，汇全国政采公告（含福建政采网同步数据）"},
+  ggzy:{name:"全国公共资源交易平台",color:"#138a4e",biz:"工程/政采",status:"ok",note:"国家发改委主管，覆盖工程类招投标与央企采购"},
+  npjo:{name:"南平市公共资源交易平台(建瓯板块)",color:"#d97706",biz:"工程/政采/企业自主",status:"ok",note:"建瓯本地公告最全，含企业自主招标等不同步到国家级平台的数据"},
+  fjzfcg:{name:"福建省政府采购网",color:"#7c3aed",biz:"政府采购(含采购意向)",status:"ok",note:"省级政采平台，覆盖采购意向、采购公告、结果公告等（已逆向RSA加密）"},
+  gct:{name:"工采通电子招投标交易平台",color:"#e0365b",biz:"工程",status:"ok",note:"工程类招投标交易平台（已逆向SM4全链路加密），按建瓯地区全量+关键词双通道抓取，招标人含“建瓯”但标题不含的项目也能抓到"},
+  xzfw:{name:"南平市行政服务中心(建瓯)",color:"#0891b2",biz:"项目审批",status:"ok",note:"建瓯项目审批办件公示，含立项审批/初步设计审批等"},
+  jogov:{name:"建瓯市人民政府网",color:"#65a30d",biz:"公示公告",status:"ok",note:"建瓯本地公示公告，含项目审批/批复/立项等"},
+  jogovpz:{name:"建瓯市人民政府网(项目批准)",color:"#16a34a",biz:"项目审批",status:"ok",note:"项目批准服务和结果信息栏目，含规划许可证批后公示等"},
+  fjtzxm:{name:"福建省投资项目在线审批监管平台",color:"#c2410c",biz:"项目审批",status:"ok",note:"建瓯项目申报动态，含备案/审批/核准类项目代码与进度"},
+  joslyy:{name:"建瓯市立医院",color:"#0d9488",biz:"医院采购",status:"ok",note:"医院官网采购公告栏目，含市场调研/采购公告/成交公告/结果公告等"},
+};
+
+document.getElementById("kw").textContent = ALL_KW.join(" + ");
+document.getElementById("upd").textContent = D.update_time || "—";
+
+// 来源select（按独立来源拆分，合并记录归入各子来源）
+const CODE_NAME = {ccgp:"中国政府采购网", ggzy:"全国公共资源交易平台", npjo:"南平市公共资源交易平台(建瓯)", fjzfcg:"福建省政府采购网", gct:"工采通电子招投标交易平台", xzfw:"南平市行政服务中心(建瓯)", jogov:"建瓯市人民政府网", jogovpz:"建瓯市人民政府网(项目批准)", fjtzxm:"福建省投资项目在线审批监管平台", joslyy:"建瓯市立医院"};
+const srcSel = document.getElementById("selSrc");
+const srcMap = {};
+D.items.forEach(it=>{
+  (it.source_code||"").split("+").forEach(c=>{ if(CODE_NAME[c]) srcMap[c]=CODE_NAME[c]; });
+});
+let opt = '<option value="">全部来源</option>';
+Object.keys(srcMap).forEach(k=>{ opt += `<option value="${k}">${srcMap[k]}</option>`; });
+srcSel.innerHTML = opt;
+
+// 状态：当前筛选
+let curT=7, curB="", curSrc="", curKw="", curFav=0, curI=1, curBr=0;
+
+// ---- localStorage 已读/收藏 ----
+const LS_READ = "jo_bid_read";
+const LS_FAV = "jo_bid_fav";
+function loadLS(key){
+  try{ return new Set(JSON.parse(localStorage.getItem(key) || "[]")); }
+  catch(e){ return new Set(); }
+}
+function saveLS(key, set){
+  localStorage.setItem(key, JSON.stringify([...set]));
+}
+let readSet = loadLS(LS_READ);
+let favSet  = loadLS(LS_FAV);
+// 用 url 做唯一标识
+function itemKey(it){ return it.url || it.title; }
+
+function daysAgo(n){
+  const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-n); return d;
+}
+function inRange(pt,n){
+  if(!pt) return true;
+  const d=new Date(pt.replace(/-/g,"/").substring(0,10)); if(isNaN(d)) return true;
+  if(n<=0) return true;
+  return d>=daysAgo(n);
+}
+function hl(t){
+  if(!t) return "";
+  let s = String(t);
+  ALL_KW.forEach(kw=>{
+    s = s.replace(new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),"g"),m=>`<span class="hl">${m}</span>`);
+  });
+  return s;
+}
+function bizClass(b){ return b==="政府采购"?"z":(b==="工程建设"?"g":"x"); }
+function isInfo(it){ return it.info?1:0; }
+function typeColor(nt){
+  if(/中标|成交|结果/.test(nt)) return {c:"#138a4e",b:"#e6f7ee"};
+  if(/更正|变更|澄清/.test(nt)) return {c:"#b9770e",b:"#fef6e3"};
+  if(/终止|废标|流标/.test(nt)) return {c:"#c0392b",b:"#fdeaec"};
+  if(/预审/.test(nt)) return {c:"#6c3483",b:"#f3eaf8"};
+  if(/意向/.test(nt)) return {c:"#1f6feb",b:"#e8f0fe"};
+  return {c:"#52606d",b:"#eef2f8"};
+}
+
+function render(){
+  const list = D.items.filter(it=>{
+    if(curFav && !favSet.has(itemKey(it))) return false;
+    if(curT>0 && !inRange(it.publish_time,curT)) return false;
+    if(curI!=="" && isInfo(it)!==curI) return false;
+    if(curBr && !it.branch_bid) return false;
+    if(curB && it.business_type!==curB) return false;
+    if(curSrc && !(it.source_code||"").split("+").includes(curSrc)) return false;
+    if(curKw && !(it.title||"").includes(curKw)) return false;
+    return true;
+  });
+  list.sort((a,b)=> (b.publish_time||"").localeCompare(a.publish_time||""));
+  document.getElementById("cnt").textContent = list.length;
+  // 统计
+  const z=list.filter(x=>x.business_type==="政府采购").length;
+  const g=list.filter(x=>x.business_type==="工程建设").length;
+  const nf=list.filter(x=>isInfo(x)).length;
+  const nbr=list.filter(x=>x.branch_bid).length;
+  const favCnt = favSet.size;
+  document.getElementById("stat").innerHTML =
+    `<span>信息化 <b>${nf}</b></span><span>非信息化 <b>${list.length-nf}</b></span>` +
+    (nbr?`<span style="color:#e65100">⚡分公司可投 <b>${nbr}</b></span>`:"") +
+    `<span>政采 <b>${z}</b></span><span>工程 <b>${g}</b></span>` +
+    (favCnt ? `<span style="color:#e0365b">收藏 <b>${favCnt}</b></span>` : "");
+  const grid=document.getElementById("grid");
+  if(!list.length){
+    const msg = curFav ? "收藏夹中没有符合条件的记录<br><span style=\"font-size:12px\">点击卡片右上角 ☆ 可收藏项目</span>"
+      : "当前筛选条件下暂无招投标信息<br><span style=\"font-size:12px\">建瓯为县级市，部分时段公告较少，可尝试切换为\"近30天\"</span>";
+    grid.innerHTML=`<div class="empty"><div class="big">∅</div>${msg}</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(it=>{
+    const bc=bizClass(it.business_type);
+    const tc=typeColor(it.notice_type);
+    const key = itemKey(it);
+    const isRead = readSet.has(key) && !curFav;
+    const isFav = favSet.has(key);
+    const meta=`<span class="src">${it.source||""}</span>`+
+      (it.budget?`<span class="bud">💰 ${it.budget}</span>`:"")+
+      (it.region?`<span>${it.region}</span>`:"")+
+      (it.publish_time?`<span>${it.publish_time.substring(0,16)}</span>`:"")+
+      (it.purchaser?`<span>采购人：${it.purchaser}</span>`:"")+
+      (it.agency?`<span>代理：${it.agency}</span>`:"")+
+      (it.platform && it.platform!==it.source?`<span>平台：${it.platform}</span>`:"");
+    return `<div class="card ${bc}${isRead?' read':''}${it.branch_bid?' branch':''}" data-key="${key.replace(/"/g,'&quot;')}" data-url="${(it.url||"").replace(/"/g,'&quot;')}">
+      <div class="read-btn${readSet.has(key)?' on':''}" data-read="${key.replace(/"/g,'&quot;')}" title="${readSet.has(key)?'取消已读':'快速已读'}"></div>
+      <div class="fav-btn${isFav?' on':''}" data-fav="${key.replace(/"/g,'&quot;')}" title="${isFav?'取消收藏':'收藏'}"></div>
+      <div class="badges">
+        ${it.branch_bid?`<span class="bdg br" title="公告含允许分支机构（分公司）参与投标条款：电信/银行/保险/石油石化/电力等行业分公司可凭总公司授权函直接投标，重点关注">⚡允许分公司投标</span>`:""}
+        ${it.info?`<span class="bdg bi">信息化</span>`:""}
+        <span class="bdg ${bc==='z'?'bz':(bc==='g'?'bg':'bx')}">${it.business_type||"其他"}</span>
+        ${it.notice_type?`<span class="bdg" style="background:${tc.b};color:${tc.c}">${it.notice_type}</span>`:""}
+        <span class="bdg bt">${(it.source_code||"").toUpperCase()}</span>
+      </div>
+      <h3>${hl(it.title)}</h3>
+      <div class="meta">${meta}</div>
+      ${it.summary?`<div class="summ">${hl(it.summary)}</div>`:""}
+  <div class="go" data-go="1">查看原公告 <span class="arrow">→</span></div>
+</div>`;
+  }).join("");
+}
+
+// 事件
+document.getElementById("segTime").addEventListener("click",e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on"); curT=+e.target.dataset.t; render();
+});
+document.getElementById("segInfo").addEventListener("click",e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on");
+  curI=e.target.dataset.i===""?"":+e.target.dataset.i; render();
+});
+document.getElementById("segBr").addEventListener("click",e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on"); curBr=+e.target.dataset.br; render();
+});
+document.getElementById("segBiz").addEventListener("click",e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on"); curB=e.target.dataset.b; render();
+});
+document.getElementById("segFav").addEventListener("click",e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...e.currentTarget.children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on"); curFav=+e.target.dataset.fav; render();
+});
+srcSel.addEventListener("change",e=>{curSrc=e.target.value;render();});
+document.getElementById("kw2").addEventListener("input",e=>{curKw=e.target.value.trim();render();});
+
+// 卡片点击：打开链接 + 标记已读；收藏按钮点击：切换收藏（阻止冒泡）
+document.getElementById("grid").addEventListener("click",e=>{
+  // 快速已读按钮（支持取消已读）
+  const readEl = e.target.closest(".read-btn");
+  if(readEl){
+    e.stopPropagation();
+    const key = readEl.dataset.read;
+    if(readSet.has(key)){
+      // 已读 -> 取消已读
+      readSet.delete(key);
+      saveLS(LS_READ, readSet);
+      readEl.classList.remove("on");
+      readEl.title = "快速已读";
+      const card = readEl.closest(".card");
+      if(!curFav && card) card.classList.remove("read");
+    } else {
+      // 未读 -> 标记已读
+      readSet.add(key);
+      saveLS(LS_READ, readSet);
+      readEl.classList.add("on");
+      readEl.title = "取消已读";
+      const card = readEl.closest(".card");
+      if(!curFav && card) card.classList.add("read");
+    }
+    return;
+  }
+  // 收藏按钮
+  const favEl = e.target.closest(".fav-btn");
+  if(favEl){
+    e.stopPropagation();
+    const key = favEl.dataset.fav;
+    if(favSet.has(key)){
+      favSet.delete(key);
+      favEl.classList.remove("on");
+      favEl.title = "收藏";
+    } else {
+      favSet.add(key);
+      favEl.classList.add("on");
+      favEl.title = "取消收藏";
+    }
+    saveLS(LS_FAV, favSet);
+    // 如果当前在收藏夹视图，取消收藏后需重新渲染移除该卡片
+    if(curFav) render();
+    return;
+  }
+  // 卡片点击：仅点击"查看原公告"链接才打开+标记已读
+  const goEl = e.target.closest(".go");
+  if(goEl){
+    const card = goEl.closest(".card");
+    if(!card) return;
+    const key = card.dataset.key;
+    const url = card.dataset.url;
+    if(url) window.open(url, "_blank");
+    if(key && !readSet.has(key)){
+      readSet.add(key);
+      saveLS(LS_READ, readSet);
+      if(!curFav) card.classList.add("read");
+      const rb = card.querySelector(".read-btn");
+      if(rb){ rb.classList.add("on"); rb.title = "取消已读"; }
+    }
+    return;
+  }
+});
+
+// 数据源说明
+(function(){
+  const codes=[...new Set(D.items.map(x=>x.source_code).filter(Boolean))];
+  const all=["ccgp","ggzy","npjo","fjzfcg","gct","xzfw","jogov","jogovpz","fjtzxm","joslyy"];
+  const html=all.map(k=>{
+    const m=SRC_META[k]; const on=codes.includes(k);
+    return `<div class="li"><span class="dot ${m.status==='ok'?'ok':'off'}"></span>
+      <div><span class="t">${m.name}</span> ${on?'<span style="color:#138a4e;font-size:11px">已接入</span>':'<span style="color:#94a3b8;font-size:11px">暂未接入</span>'}<br>
+      <span style="color:var(--sub)">${m.note}</span></div></div>`;
+  }).join("");
+  document.getElementById("srcList").innerHTML=html;
+})();
+
+// 立即刷新：仅在通过 app.py 启动的内网服务访问时出现；静态站隐藏
+(function(){
+  const box = document.getElementById("rfBox");
+  const btn = document.getElementById("rfBtn"), tip = document.getElementById("rfTip");
+  if(!btn || !box) return;
+  if(location.protocol !== "http:" && location.protocol !== "https:"){
+    tip.textContent = "本地文件方式打开，刷新需由服务端提供";
+    return;
+  }
+  let open = false;
+  fetch("api/status", {cache:"no-store"}).then(r => {
+    if(r.ok){ open = true; box.style.display = "flex"; poll(); }
+  }).catch(()=>{});
+  let timer = null, clicking = false;
+  const fmt = st => st.running
+    ? "抓取中… 开始于 " + (st.started_at || "")
+    : (st.last_error
+        ? (String(st.last_error).indexOf("No module named") >= 0 ? "缺依赖已自动补装，请再点一次刷新" : "上次失败：" + String(st.last_error).slice(0, 60))
+        : "数据更新于 " + (st.update_time || "—"));
+
+  async function poll(){
+    let st;
+    try{ st = await (await fetch("api/status", {cache:"no-store"})).json(); }
+    catch(e){ tip.textContent = "服务已断开"; btn.disabled = true; return; }
+    tip.textContent = fmt(st);
+    if(st.running){ btn.disabled = true; return; }
+    btn.disabled = false;
+    if(timer){                       // 抓取已结束：成功则重载页面，失败保留原数据
+      clearInterval(timer); timer = null;
+      if(!st.last_error) location.reload();
+    }
+  }
+
+  btn.addEventListener("click", async function(){
+    if(clicking) return;
+    clicking = true; btn.disabled = true; tip.textContent = "正在提交刷新请求…";
+    try{
+      const j = await (await fetch("api/refresh", {cache:"no-store"})).json();
+      tip.textContent = j.msg || "";
+      if(j.ok && !timer) timer = setInterval(poll, 3000);
+      else if(!j.ok) btn.disabled = false;
+    }catch(e){
+      tip.textContent = "服务已断开";
+      btn.disabled = false;
+    }finally{ clicking = false; }
+  });
+})();
+
+render();
+</script>
+</body>
+</html>
