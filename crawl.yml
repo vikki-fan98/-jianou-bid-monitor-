@@ -1,0 +1,95 @@
+name: 抓取建瓯招投标数据并发布静态站
+
+# 触发：每天北京时间 08:10（UTC 00:10）+ 支持手动触发 + 仓库内容变更时（首次上传即出数据）
+on:
+  schedule:
+    - cron: '10 0 * * *'   # UTC 00:10 = 北京时间 08:10
+  workflow_dispatch: {}     # Actions 页面手动「Run workflow」按钮
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只跑一个，避免互相覆盖
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: 安装依赖（清华镜像不需要，GitHub 在境外走默认源更快）
+        run: |
+          python -m pip install --disable-pip-version-check -q \
+            requests beautifulsoup4 pycryptodome gmssl urllib3
+
+      - name: 备份当前数据（供结转）
+        run: |
+          if [ -f data.json ]; then
+            mkdir -p .temp
+            cp data.json .temp/prev.json
+            echo "已备份 $(python -c 'import json;print(json.load(open(".temp/prev.json",encoding="utf-8"))["total"])') 条"
+          fi
+
+      - name: 抓取
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python crawler.py
+
+      - name: 结转合并（防止分页冲掉窗口内历史条目）
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ -f .temp/prev.json ]; then
+            python .github/scripts/merge_backfill.py .temp/prev.json
+          else
+            echo "无历史数据可结转（首次运行）"
+          fi
+
+      - name: 校验产物
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python - <<'EOF'
+          import json
+          d = json.load(open("data.json", encoding="utf-8"))
+          assert d["items"], "data.json 为空"
+          js = open("data.js", encoding="utf-8").read()
+          assert js.startswith("window.__BID_DATA__"), "data.js 前缀不对"
+          assert str(d["total"]) in js, "data.js 与 data.json 条数不一致"
+          print(f"校验通过：{d['total']} 条，更新于 {d['update_time']}")
+          EOF
+
+      - name: 上传站点产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: crawl
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
